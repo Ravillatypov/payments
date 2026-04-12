@@ -11,5 +11,10 @@ class Settings(BaseSettings):
     payment_gateway_success_rate: float = 0.9
     webhook_max_retries: int = 3
 
+    exchange_name: str = 'payments'
+    payments_new_queue_name: str = 'payments.new'
+    payments_dlq_queue_name: str = 'payments.dlq'
+    payments_dlx_queue_name: str = 'payments.dlx'
+
 
 settings = Settings()
