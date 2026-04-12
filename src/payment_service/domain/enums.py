@@ -8,9 +8,9 @@ class PaymentStatus(StrEnum):
 
 
 class EventType(StrEnum):
-    PAYMENT_CREATED   = auto()
+    PAYMENT_CREATED = auto()
     PAYMENT_SUCCEEDED = auto()
-    PAYMENT_FAILED    = auto()
+    PAYMENT_FAILED = auto()
 
 
 class CurrencyCode(StrEnum):
