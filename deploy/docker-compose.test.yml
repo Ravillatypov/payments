@@ -1,0 +1,60 @@
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: payment_test
+      POSTGRES_PASSWORD: payment_test
+      POSTGRES_DB: payments_test
+    networks:
+      - payment-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_test -d payments_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq-test:
+    image: rabbitmq:3.13-alpine
+    networks:
+      - payment-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  redis-test:
+    image: redis:7-alpine
+    networks:
+      - payment-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  test:
+    build:
+      context: ..
+      dockerfile: deploy/test.Dockerfile
+    command: ["pytest", "tests/", "-v", "--tb=short"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://payment_test:payment_test@postgres-test:5432/payments_test
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq-test:5672/
+      REDIS_URL: redis://redis-test:6379/0
+      API_KEY: test-api-key
+      PAYMENT_GATEWAY_SUCCESS_RATE: "1.0"
+      WEBHOOK_MAX_RETRIES: "1"
+    networks:
+      - payment-net
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      rabbitmq-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+
+networks:
+  payment-net:
+    driver: bridge

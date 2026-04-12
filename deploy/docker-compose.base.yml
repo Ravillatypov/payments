@@ -1,0 +1,13 @@
+x-app-common: &app-common
+  image: payment-service:local
+  restart: unless-stopped
+  networks:
+    - payment-net
+
+networks:
+  payment-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

@@ -1,0 +1,46 @@
+x-app-common: &app-common
+  image: ${IMAGE:-payment-service:latest}
+  restart: unless-stopped
+  env_file:
+    - ../.env
+  networks:
+    - payment-net
+
+services:
+  migrate:
+    <<: *app-common
+    command: ["migrate"]
+    restart: no
+
+  api:
+    <<: *app-common
+    command: ["api"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  consumer:
+    <<: *app-common
+    command: ["consumer"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  outbox:
+    <<: *app-common
+    command: ["outbox"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+networks:
+  payment-net:
+    driver: bridge
