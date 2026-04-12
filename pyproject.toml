@@ -26,6 +26,9 @@ dev = [
     "sqlalchemy2-stubs>=0.0.2a38",
 ]
 
+[project.scripts]
+payment-service = "payment_service.__main__:main"
+
 [tool.ruff]
 exclude = [
     "*/__init__.py",

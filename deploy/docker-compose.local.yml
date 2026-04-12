@@ -84,6 +84,13 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  webhook-sender:
+    <<: *app-common
+    command: ["webhook-sender"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 networks:
   payment-net:
     driver: bridge

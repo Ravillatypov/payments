@@ -14,10 +14,13 @@ case "$1" in
     exec uvicorn payment_service.main:app --host 0.0.0.0 --port 8000 --reload
     ;;
   consumer)
-    exec python -m payment_service.consumer
+    exec python -m payment_service consumer
     ;;
   outbox)
-    exec python -m payment_service.infrastructure.outbox_publisher
+    exec python -m payment_service outbox
+    ;;
+  webhook-sender)
+    exec python -m payment_service webhook-sender
     ;;
   migrate)
     exit 0

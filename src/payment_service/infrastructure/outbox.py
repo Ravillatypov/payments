@@ -18,7 +18,9 @@ async def outbox_publisher_loop(sleep_interval: float = 1.0) -> None:
             events = await repo.get_unpublished(limit=100)
             for event in events:
                 await broker.publish(
-                    event.payload, exchange=payments_exchange, routing_key=settings.payments_new_queue_name,
+                    event.payload,
+                    exchange=payments_exchange,
+                    routing_key=settings.payments_new_queue_name,
                 )
                 await repo.mark_published(event.id)
             await session.commit()

@@ -4,8 +4,12 @@ from decimal import Decimal
 
 from payment_service.domain.enums import CurrencyCode, EventType, PaymentStatus
 from payment_service.domain.models import OutboxEvent, Payment
-from payment_service.infrastructure.repositories.outbox_event import OutboxEventRepository
-from payment_service.infrastructure.repositories.payment import PaymentRepository
+from payment_service.infrastructure.repositories.outbox_event import (
+    OutboxEventRepository,
+)
+from payment_service.infrastructure.repositories.payment import (
+    PaymentRepository,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,10 +44,10 @@ class PaymentService:
             aggregate_id=payment.id,
             event_type=EventType.PAYMENT_CREATED,
             payload={
-                "payment_id": str(payment.id),
-                "amount": str(payment.amount),
-                "currency": payment.currency,
-                "webhook_url": payment.webhook_url,
+                'payment_id': str(payment.id),
+                'amount': str(payment.amount),
+                'currency': payment.currency,
+                'webhook_url': payment.webhook_url,
             },
         )
         async with self.payments.session.begin():

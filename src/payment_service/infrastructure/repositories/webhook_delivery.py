@@ -29,7 +29,12 @@ class WebhookDeliveryRepository:
         FOR UPDATE SKIP LOCKED защищает от гонки при нескольких воркерах.
         """
         next_retry_at = WebhookDelivery.delivered_at + func.make_interval(
-            0, 0, 0, 0, 0, 0,  # years, months, weeks, days, hours, mins
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,  # years, months, weeks, days, hours, mins
             func.power(10, WebhookDelivery.attempt_number),  # secs
         )
         result = await self.session.execute(

@@ -5,13 +5,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
 from payment_service.api.deps import verify_api_key
-from payment_service.api.v1.schemas import CreatePaymentRequest, CreatePaymentResponse, PaymentResponse
+from payment_service.api.v1.schemas import (
+    CreatePaymentRequest,
+    CreatePaymentResponse,
+    PaymentResponse,
+)
 from payment_service.infrastructure.database import get_session
-from payment_service.infrastructure.repositories.outbox_event import OutboxEventRepository
-from payment_service.infrastructure.repositories.payment import PaymentRepository
+from payment_service.infrastructure.repositories.outbox_event import (
+    OutboxEventRepository,
+)
+from payment_service.infrastructure.repositories.payment import (
+    PaymentRepository,
+)
 from payment_service.services.payment import PaymentService
 
-router = APIRouter(prefix="/api/v1/payments", tags=["payments"], dependencies=[Depends(verify_api_key)])
+router = APIRouter(prefix='/api/v1/payments', tags=['payments'], dependencies=[Depends(verify_api_key)])
 
 
 def _build_service(session: AsyncSession) -> PaymentService:
@@ -21,10 +29,10 @@ def _build_service(session: AsyncSession) -> PaymentService:
     )
 
 
-@router.post("/", status_code=status.HTTP_202_ACCEPTED, response_model=CreatePaymentResponse)
+@router.post('/', status_code=status.HTTP_202_ACCEPTED, response_model=CreatePaymentResponse)
 async def create_payment(
     body: CreatePaymentRequest,
-    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    idempotency_key: str = Header(..., alias='Idempotency-Key'),
     session: AsyncSession = Depends(get_session),
 ) -> CreatePaymentResponse:
     payment = await _build_service(session).create_payment(
@@ -38,14 +46,14 @@ async def create_payment(
     )
 
 
-@router.get("/{payment_id}", response_model=PaymentResponse)
+@router.get('/{payment_id}', response_model=PaymentResponse)
 async def get_payment(
     payment_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
 ) -> PaymentResponse:
     payment = await _build_service(session).get_payment(payment_id)
     if payment is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Payment not found')
     return PaymentResponse(
         id=payment.id,
         status=payment.status,

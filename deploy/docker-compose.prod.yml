@@ -41,6 +41,13 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  webhook-sender:
+    <<: *app-common
+    command: ["webhook-sender"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 networks:
   payment-net:
     driver: bridge

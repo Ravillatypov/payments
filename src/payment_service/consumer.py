@@ -17,8 +17,12 @@ from payment_service.infrastructure.message_queue import (
     payments_exchange,
     payments_new_queue,
 )
-from payment_service.infrastructure.repositories.payment import PaymentRepository
-from payment_service.infrastructure.repositories.webhook_delivery import WebhookDeliveryRepository
+from payment_service.infrastructure.repositories.payment import (
+    PaymentRepository,
+)
+from payment_service.infrastructure.repositories.webhook_delivery import (
+    WebhookDeliveryRepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +41,7 @@ async def handle_payment(msg: PaymentMessage) -> None:
         payment = await payment_repo.get_by_id(uuid.UUID(msg.payment_id))
 
         if payment is None or payment.status != PaymentStatus.PENDING:
-            logger.info("Skipping payment %s: not found or already processed", msg.payment_id)
+            logger.info('Skipping payment %s: not found or already processed', msg.payment_id)
             return
 
         # Эмуляция внешнего платёжного шлюза
@@ -56,17 +60,17 @@ async def handle_payment(msg: PaymentMessage) -> None:
                 duration_ms=0,
                 delivered_at=datetime.now(UTC),
                 success=False,
-            )
+            ),
         )
         await session.commit()
 
-    logger.info("Payment %s → %s", msg.payment_id, new_status)
+    logger.info('Payment %s → %s', msg.payment_id, new_status)
 
 
 @broker.subscriber(payments_dlq, exchange=payments_dlx)
 async def handle_dlq(msg: PaymentMessage) -> None:
     logger.error(
-        "Payment permanently failed (DLQ): payment_id=%s webhook_url=%s",
+        'Payment permanently failed (DLQ): payment_id=%s webhook_url=%s',
         msg.payment_id,
         msg.webhook_url,
     )

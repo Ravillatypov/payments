@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field, AnyHttpUrl
-from decimal import Decimal
 import uuid
 from datetime import datetime
+from decimal import Decimal
+
+from pydantic import AnyHttpUrl, BaseModel, Field
 
 from payment_service.domain.enums import CurrencyCode, PaymentStatus
 
@@ -9,7 +10,7 @@ from payment_service.domain.enums import CurrencyCode, PaymentStatus
 class CreatePaymentRequest(BaseModel):
     amount: Decimal = Field(gt=0, decimal_places=2)
     currency: CurrencyCode
-    description: str = Field(default="", max_length=500)
+    description: str = Field(default='', max_length=500)
     metadata: dict | None = None
     webhook_url: AnyHttpUrl
 
