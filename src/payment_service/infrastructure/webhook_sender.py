@@ -8,8 +8,12 @@ import httpx
 from payment_service.config import settings
 from payment_service.domain.models import Payment, WebhookDelivery
 from payment_service.infrastructure.database import get_session
-from payment_service.infrastructure.repositories.payment import PaymentRepository
-from payment_service.infrastructure.repositories.webhook_delivery import WebhookDeliveryRepository
+from payment_service.infrastructure.repositories.payment import (
+    PaymentRepository,
+)
+from payment_service.infrastructure.repositories.webhook_delivery import (
+    WebhookDeliveryRepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -97,15 +101,20 @@ def _log_result(result: _DeliveryResult, payment: Payment, attempt: int) -> None
     if result.success:
         logger.info(
             'Webhook delivered: payment=%s attempt=%d status=%s',
-            payment.id, attempt, result.response_status,
+            payment.id,
+            attempt,
+            result.response_status,
         )
     elif attempt >= settings.webhook_max_retries:
         logger.error(
             'Webhook permanently failed: payment=%s attempts=%d',
-            payment.id, attempt,
+            payment.id,
+            attempt,
         )
     else:
         logger.warning(
             'Webhook attempt %d failed: payment=%s status=%s — will retry',
-            attempt, payment.id, result.response_status,
+            attempt,
+            payment.id,
+            result.response_status,
         )

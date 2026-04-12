@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from payment_service.config import settings
 from payment_service.domain.enums import PaymentStatus
 from payment_service.domain.models import WebhookDelivery
-from payment_service.infrastructure.database import AsyncSessionFactory
+from payment_service.infrastructure.database import AsyncSessionFactory, get_session
 from payment_service.infrastructure.message_queue import (
     broker,
     payments_dlq,
@@ -36,7 +36,7 @@ class PaymentMessage(BaseModel):
 
 @broker.subscriber(payments_new_queue, exchange=payments_exchange)
 async def handle_payment(msg: PaymentMessage) -> None:
-    async with AsyncSessionFactory() as session:
+    async with get_session() as session:
         payment_repo = PaymentRepository(session)
         payment = await payment_repo.get_by_id(uuid.UUID(msg.payment_id))
 
