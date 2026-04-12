@@ -1,0 +1,89 @@
+[project]
+name = "payment-service"
+version = "0.1.0"
+description = "Payment service"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.18.4",
+    "asyncpg>=0.31.0",
+    "fastapi>=0.135.3",
+    "faststream[rabbit]>=0.6.7",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.13.1",
+    "sqlalchemy>=2.0.49",
+    "tenacity>=9.1.4",
+    "uvicorn>=0.44.0",
+]
+
+[dependency-groups]
+dev = [
+    "isort>=8.0.1",
+    "mypy>=1.20.0",
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.3.0",
+    "ruff>=0.15.10",
+    "sqlalchemy2-stubs>=0.0.2a38",
+]
+
+[tool.ruff]
+exclude = [
+    "*/__init__.py",
+    "*/migrations/*",
+]
+line-length = 120
+indent-width = 4
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = [
+    "F",
+    "E",
+    "W",
+    "B",
+    "C90",
+    "DJ",
+    "PT",
+    "UP",
+    "G",
+    "C4",
+    "ISC",
+    "D",
+    "COM"
+]
+
+fixable = ["ALL"]
+unfixable = []
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5
+
+[tool.isort]
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+order_by_type = true
+combine_as_imports = true
+force_single_line = false
+known_first_party = ["instories", "core"]
+sections = [
+    "FUTURE",
+    "STDLIB",
+    "THIRDPARTY",
+    "FIRSTPARTY",
+    "LOCALFOLDER",
+]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
