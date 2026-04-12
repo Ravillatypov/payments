@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from payment_service.domain.models import OutboxEvent
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class OutboxEventRepository:
     session: AsyncSession
 

@@ -9,7 +9,7 @@ from payment_service.domain.enums import PaymentStatus
 from payment_service.domain.models import Payment
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class PaymentRepository:
     session: AsyncSession
 
