@@ -23,16 +23,6 @@ services:
       timeout: 10s
       retries: 10
 
-  redis-test:
-    image: redis:7-alpine
-    networks:
-      - payment-net
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
   test:
     build:
       context: ..
@@ -41,7 +31,6 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://payment_test:payment_test@postgres-test:5432/payments_test
       RABBITMQ_URL: amqp://guest:guest@rabbitmq-test:5672/
-      REDIS_URL: redis://redis-test:6379/0
       API_KEY: test-api-key
       PAYMENT_GATEWAY_SUCCESS_RATE: "1.0"
       WEBHOOK_MAX_RETRIES: "1"
@@ -51,8 +40,6 @@ services:
       postgres-test:
         condition: service_healthy
       rabbitmq-test:
-        condition: service_healthy
-      redis-test:
         condition: service_healthy
 
 networks:

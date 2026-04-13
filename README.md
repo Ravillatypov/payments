@@ -278,7 +278,6 @@ docker compose -f deploy/docker-compose.local.yml --env-file .env up --build
 Будут подняты:
 - **PostgreSQL** — база данных
 - **RabbitMQ** — брокер сообщений (UI: http://localhost:15672)
-- **Redis** — (инфраструктура)
 - **api** — FastAPI сервер на http://localhost:8000 (с `--reload`)
 - **consumer** — обработчик сообщений из RabbitMQ
 - **outbox** — publisher событий из outbox-таблицы в RabbitMQ
