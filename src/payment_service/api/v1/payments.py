@@ -37,7 +37,11 @@ async def create_payment(
 ) -> CreatePaymentResponse:
     payment = await _build_service(session).create_payment(
         idempotency_key=idempotency_key,
-        **body.model_dump(),
+        amount=body.amount,
+        currency=body.currency.value,
+        description=body.description,
+        meta_data=body.metadata,
+        webhook_url=str(body.webhook_url),
     )
     return CreatePaymentResponse(
         payment_id=payment.id,

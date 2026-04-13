@@ -7,7 +7,6 @@ from sqlalchemy import select
 from payment_service.consumer import PaymentMessage, handle_dlq, handle_payment
 from payment_service.domain.enums import PaymentStatus
 from payment_service.domain.models import WebhookDelivery
-from payment_service.infrastructure.database import AsyncSessionFactory
 from tests.factories import PaymentFactory
 
 
@@ -30,7 +29,7 @@ def _make_msg(payment) -> PaymentMessage:
 
 async def test_handle_payment_success_updates_status_to_succeeded(mocker, session, payment_in_db):
     # Arrange
-    mocker.patch('payment_service.consumer.AsyncSessionFactory', return_value=_ctx(session))
+    mocker.patch('payment_service.consumer.get_session', new=_ctx(session))
     mocker.patch('payment_service.consumer.asyncio.sleep', new_callable=AsyncMock)
     mocker.patch('payment_service.consumer.random.random', return_value=0.0)  # 0.0 < 0.9 → success
 
@@ -44,7 +43,7 @@ async def test_handle_payment_success_updates_status_to_succeeded(mocker, sessio
 
 async def test_handle_payment_failure_updates_status_to_failed(mocker, session, payment_in_db):
     # Arrange
-    mocker.patch('payment_service.consumer.AsyncSessionFactory', return_value=_ctx(session))
+    mocker.patch('payment_service.consumer.get_session', new=_ctx(session))
     mocker.patch('payment_service.consumer.asyncio.sleep', new_callable=AsyncMock)
     mocker.patch('payment_service.consumer.random.random', return_value=1.0)  # 1.0 >= 0.9 → fail
 
@@ -58,7 +57,7 @@ async def test_handle_payment_failure_updates_status_to_failed(mocker, session, 
 
 async def test_handle_payment_creates_webhook_delivery(mocker, session, payment_in_db):
     # Arrange
-    mocker.patch('payment_service.consumer.AsyncSessionFactory', return_value=_ctx(session))
+    mocker.patch('payment_service.consumer.get_session', new=_ctx(session))
     mocker.patch('payment_service.consumer.asyncio.sleep', new_callable=AsyncMock)
     mocker.patch('payment_service.consumer.random.random', return_value=0.0)
 
@@ -83,7 +82,7 @@ async def test_handle_payment_skips_non_pending(mocker, session, initial_status)
     session.add(payment)
     await session.flush()
 
-    mocker.patch('payment_service.consumer.AsyncSessionFactory', return_value=_ctx(session))
+    mocker.patch('payment_service.consumer.get_session', new=_ctx(session))
     sleep_mock = mocker.patch('payment_service.consumer.asyncio.sleep', new_callable=AsyncMock)
 
     # Act
@@ -95,7 +94,7 @@ async def test_handle_payment_skips_non_pending(mocker, session, initial_status)
 
 async def test_handle_payment_skips_missing_payment(mocker, session):
     # Arrange
-    mocker.patch('payment_service.consumer.AsyncSessionFactory', return_value=_ctx(session))
+    mocker.patch('payment_service.consumer.get_session', new=_ctx(session))
     sleep_mock = mocker.patch('payment_service.consumer.asyncio.sleep', new_callable=AsyncMock)
 
     msg = PaymentMessage(

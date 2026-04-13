@@ -9,7 +9,7 @@ from tests.factories import PaymentFactory
 def _payment_payload(faker, **overrides):
     return {
         'amount': '100.00',
-        'currency': 'USD',
+        'currency': 'usd',
         'description': faker.sentence(),
         'webhook_url': f'https://example.com/wh/{uuid.uuid4()}',
         **overrides,
@@ -53,7 +53,7 @@ async def test_create_payment_status_is_pending(client, api_key, faker):
     assert resp.json()['status'] == 'pending'
 
 
-async def test_create_payment_without_api_key_returns_403(client, faker):
+async def test_create_payment_without_api_key_returns_401(client, faker):
     # Act
     resp = await client.post(
         '/api/v1/payments/',
@@ -62,7 +62,7 @@ async def test_create_payment_without_api_key_returns_403(client, faker):
     )
 
     # Assert
-    assert resp.status_code == 403
+    assert resp.status_code == 401
 
 
 async def test_create_payment_without_idempotency_key_returns_422(client, api_key, faker):
@@ -157,9 +157,9 @@ async def test_get_payment_invalid_uuid_returns_422(client, api_key):
     assert resp.status_code == 422
 
 
-async def test_get_payment_without_api_key_returns_403(client, faker):
+async def test_get_payment_without_api_key_returns_401(client, faker):
     # Act
     resp = await client.get(f'/api/v1/payments/{uuid.uuid4()}')
 
     # Assert
-    assert resp.status_code == 403
+    assert resp.status_code == 401

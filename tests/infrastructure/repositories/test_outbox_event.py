@@ -1,4 +1,3 @@
-import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -57,13 +56,12 @@ async def test_get_unpublished_respects_limit(repo, session):
 
 
 async def test_get_unpublished_orders_by_created_at(repo, session):
-    # Arrange — создаём с явными временными метками через raw SQL чтобы контролировать порядок
-    older = OutboxEventFactory(published=False)
-    newer = OutboxEventFactory(published=False)
+    # Arrange — задаём created_at явно, чтобы не зависеть от server_default (func.now()
+    # возвращает время начала транзакции — все строки в одной транзакции получат одно значение)
+    now = datetime.now(UTC)
+    older = OutboxEventFactory(published=False, created_at=now - timedelta(seconds=10))
+    newer = OutboxEventFactory(published=False, created_at=now)
     session.add(older)
-    await session.flush()
-    # небольшая пауза чтобы server_default дал разные значения
-    await asyncio.sleep(0.01)
     session.add(newer)
     await session.flush()
 

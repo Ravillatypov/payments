@@ -29,15 +29,16 @@ class _DeliveryResult:
 async def webhook_sender_loop(sleep_interval: float = 5.0) -> None:
     """Бесконечный цикл: читает pending-записи WebhookDelivery и отправляет HTTP-запросы."""
     logger.info('Webhook sender started (interval=%.1fs)', sleep_interval)
-    while True:
-        try:
-            await _process_pending()
-        except Exception:
-            logger.exception('Unexpected error in webhook sender')
-        await asyncio.sleep(sleep_interval)
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        while True:
+            try:
+                await _process_pending(client)
+            except Exception:
+                logger.exception('Unexpected error in webhook sender')
+            await asyncio.sleep(sleep_interval)
 
 
-async def _process_pending() -> None:
+async def _process_pending(client: httpx.AsyncClient) -> None:
     async with get_session() as session:
         delivery_repo = WebhookDeliveryRepository(session)
         payment_repo = PaymentRepository(session)
@@ -48,7 +49,7 @@ async def _process_pending() -> None:
             if payment is None:
                 logger.warning('Payment not found for webhook delivery %s — skipping', delivery.id)
                 continue
-            await _handle_delivery(delivery_repo, delivery, payment)
+            await _handle_delivery(delivery_repo, delivery, payment, client)
 
         await session.commit()
 
@@ -57,8 +58,9 @@ async def _handle_delivery(
     repo: WebhookDeliveryRepository,
     delivery: WebhookDelivery,
     payment: Payment,
+    client: httpx.AsyncClient,
 ) -> None:
-    result = await _send_webhook(delivery.webhook_url, payment)
+    result = await _send_webhook(delivery.webhook_url, payment, client)
     new_attempt = delivery.attempt_number + 1
 
     await repo.record_attempt(
@@ -73,15 +75,13 @@ async def _handle_delivery(
     _log_result(result, payment, new_attempt)
 
 
-async def _send_webhook(url: str, payment: Payment) -> _DeliveryResult:
+async def _send_webhook(url: str, payment: Payment, client: httpx.AsyncClient) -> _DeliveryResult:
     start = time.monotonic()
     try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                url,
-                json={'payment_id': str(payment.id), 'status': payment.status},
-                timeout=5.0,
-            )
+        resp = await client.post(
+            url,
+            json={'payment_id': str(payment.id), 'status': payment.status},
+        )
         return _DeliveryResult(
             success=resp.is_success,
             response_status=resp.status_code,

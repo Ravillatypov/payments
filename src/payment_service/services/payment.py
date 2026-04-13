@@ -2,6 +2,8 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+from sqlalchemy.exc import IntegrityError
+
 from payment_service.domain.enums import CurrencyCode, EventType, PaymentStatus
 from payment_service.domain.models import OutboxEvent, Payment
 from payment_service.infrastructure.repositories.outbox_event import (
@@ -40,19 +42,26 @@ class PaymentService:
             status=PaymentStatus.PENDING,
         )
 
-        event = OutboxEvent(
-            aggregate_id=payment.id,
-            event_type=EventType.PAYMENT_CREATED,
-            payload={
-                'payment_id': str(payment.id),
-                'amount': str(payment.amount),
-                'currency': payment.currency,
-                'webhook_url': payment.webhook_url,
-            },
-        )
-        async with self.payments.session.begin():
-            await self.payments.create(payment)
-            await self.outbox.create_event(event)
+        try:
+            async with self.payments.session.begin_nested():
+                await self.payments.create(payment)
+                event = OutboxEvent(
+                    aggregate_id=payment.id,
+                    event_type=EventType.PAYMENT_CREATED,
+                    payload={
+                        'payment_id': str(payment.id),
+                        'amount': str(payment.amount),
+                        'currency': payment.currency,
+                        'webhook_url': payment.webhook_url,
+                    },
+                )
+                await self.outbox.create_event(event)
+        except IntegrityError:
+            # Concurrent request with same idempotency_key already inserted — return that record.
+            existing = await self.payments.get_by_idempotency_key(idempotency_key)
+            if existing is not None:
+                return existing
+            raise
 
         return payment
 

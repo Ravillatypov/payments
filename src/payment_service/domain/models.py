@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, Enum, Numeric, String, func
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Numeric, String, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from payment_service.domain.enums import CurrencyCode, PaymentStatus
@@ -46,7 +46,7 @@ class WebhookDelivery(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     webhook_url: Mapped[str] = mapped_column(String(2048))
     delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    event_id: Mapped[uuid.UUID]
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('payments.id', ondelete='CASCADE'))
     attempt_number: Mapped[int]
     response_status: Mapped[int | None]  # 200, 500, None если timeout
     response_body: Mapped[str | None]

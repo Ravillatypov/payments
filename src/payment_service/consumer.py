@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from payment_service.config import settings
 from payment_service.domain.enums import PaymentStatus
 from payment_service.domain.models import WebhookDelivery
-from payment_service.infrastructure.database import AsyncSessionFactory, get_session
+from payment_service.infrastructure.database import get_session
 from payment_service.infrastructure.message_queue import (
     broker,
     payments_dlq,

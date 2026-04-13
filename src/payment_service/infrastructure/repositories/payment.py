@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +37,7 @@ class PaymentRepository:
         status: PaymentStatus,
         processed_at: datetime | None = None,
     ) -> None:
-        values: dict = {'status': status, 'updated_at': datetime.now()}
+        values: dict = {'status': status, 'updated_at': datetime.now(UTC)}
         if processed_at is not None:
             values['processed_at'] = processed_at
 
