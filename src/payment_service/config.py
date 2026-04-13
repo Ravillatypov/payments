@@ -16,5 +16,10 @@ class Settings(BaseSettings):
     payments_dlq_queue_name: str = 'payments.dlq'
     payments_dlx_queue_name: str = 'payments.dlx'
 
+    # Observability
+    log_level: str = 'INFO'
+    log_format: str = 'console'  # 'console' | 'json'
+    sentry_dsn: str = ''
+
 
 settings = Settings()

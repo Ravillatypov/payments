@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+import structlog
 from sqlalchemy.exc import IntegrityError
 
 from payment_service.domain.enums import CurrencyCode, EventType, PaymentStatus
@@ -12,6 +13,9 @@ from payment_service.infrastructure.repositories.outbox_event import (
 from payment_service.infrastructure.repositories.payment import (
     PaymentRepository,
 )
+from payment_service.metrics import payments_created_total
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +34,7 @@ class PaymentService:
     ) -> Payment:
         existing = await self.payments.get_by_idempotency_key(idempotency_key)
         if existing is not None:
+            logger.info('payment_idempotent_hit', idempotency_key=idempotency_key, payment_id=str(existing.id))
             return existing
 
         payment = Payment(
@@ -60,9 +65,12 @@ class PaymentService:
             # Concurrent request with same idempotency_key already inserted — return that record.
             existing = await self.payments.get_by_idempotency_key(idempotency_key)
             if existing is not None:
+                logger.info('payment_idempotent_race', idempotency_key=idempotency_key, payment_id=str(existing.id))
                 return existing
             raise
 
+        logger.info('payment_created', payment_id=str(payment.id), currency=currency, amount=str(amount))
+        payments_created_total.labels(currency=str(currency)).inc()
         return payment
 
     async def get_payment(self, payment_id: uuid.UUID) -> Payment | None:

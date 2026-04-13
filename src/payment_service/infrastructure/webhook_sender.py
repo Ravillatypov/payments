@@ -1,9 +1,9 @@
 import asyncio
-import logging
 import time
 from dataclasses import dataclass
 
 import httpx
+import structlog
 
 from payment_service.config import settings
 from payment_service.domain.models import Payment, WebhookDelivery
@@ -14,8 +14,12 @@ from payment_service.infrastructure.repositories.payment import (
 from payment_service.infrastructure.repositories.webhook_delivery import (
     WebhookDeliveryRepository,
 )
+from payment_service.metrics import (
+    webhook_attempts_total,
+    webhook_duration_seconds,
+)
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 @dataclass
@@ -28,13 +32,13 @@ class _DeliveryResult:
 
 async def webhook_sender_loop(sleep_interval: float = 5.0) -> None:
     """Бесконечный цикл: читает pending-записи WebhookDelivery и отправляет HTTP-запросы."""
-    logger.info('Webhook sender started (interval=%.1fs)', sleep_interval)
+    logger.info('webhook_sender_started', interval=sleep_interval)
     async with httpx.AsyncClient(timeout=5.0) as client:
         while True:
             try:
                 await _process_pending(client)
             except Exception:
-                logger.exception('Unexpected error in webhook sender')
+                logger.exception('webhook_sender_error')
             await asyncio.sleep(sleep_interval)
 
 
@@ -47,11 +51,12 @@ async def _process_pending(client: httpx.AsyncClient) -> None:
         for delivery in pending:
             payment = await payment_repo.get_by_id(delivery.event_id)
             if payment is None:
-                logger.warning('Payment not found for webhook delivery %s — skipping', delivery.id)
+                logger.warning(
+                    'webhook_payment_not_found',
+                    delivery_id=str(delivery.id),
+                )
                 continue
             await _handle_delivery(delivery_repo, delivery, payment, client)
-
-        await session.commit()
 
 
 async def _handle_delivery(
@@ -60,6 +65,10 @@ async def _handle_delivery(
     payment: Payment,
     client: httpx.AsyncClient,
 ) -> None:
+    log = logger.bind(
+        payment_id=str(payment.id),
+        delivery_id=str(delivery.id),
+    )
     result = await _send_webhook(delivery.webhook_url, payment, client)
     new_attempt = delivery.attempt_number + 1
 
@@ -72,7 +81,7 @@ async def _handle_delivery(
         duration_ms=result.duration_ms,
     )
 
-    _log_result(result, payment, new_attempt)
+    _log_result(log, result, new_attempt)
 
 
 async def _send_webhook(url: str, payment: Payment, client: httpx.AsyncClient) -> _DeliveryResult:
@@ -97,24 +106,30 @@ async def _send_webhook(url: str, payment: Payment, client: httpx.AsyncClient) -
         )
 
 
-def _log_result(result: _DeliveryResult, payment: Payment, attempt: int) -> None:
+def _log_result(log: structlog.stdlib.BoundLogger, result: _DeliveryResult, attempt: int) -> None:
     if result.success:
-        logger.info(
-            'Webhook delivered: payment=%s attempt=%d status=%s',
-            payment.id,
-            attempt,
-            result.response_status,
+        webhook_attempts_total.labels(result='success').inc()
+        webhook_duration_seconds.observe(result.duration_ms / 1000)
+        log.info(
+            'webhook_delivered',
+            attempt=attempt,
+            http_status=result.response_status,
+            duration_ms=result.duration_ms,
         )
     elif attempt >= settings.webhook_max_retries:
-        logger.error(
-            'Webhook permanently failed: payment=%s attempts=%d',
-            payment.id,
-            attempt,
+        webhook_attempts_total.labels(result='permanent_failure').inc()
+        webhook_duration_seconds.observe(result.duration_ms / 1000)
+        log.error(
+            'webhook_permanently_failed',
+            attempt=attempt,
+            duration_ms=result.duration_ms,
         )
     else:
-        logger.warning(
-            'Webhook attempt %d failed: payment=%s status=%s — will retry',
-            attempt,
-            payment.id,
-            result.response_status,
+        webhook_attempts_total.labels(result='failure').inc()
+        webhook_duration_seconds.observe(result.duration_ms / 1000)
+        log.warning(
+            'webhook_attempt_failed',
+            attempt=attempt,
+            http_status=result.response_status,
+            duration_ms=result.duration_ms,
         )

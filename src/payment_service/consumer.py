@@ -1,9 +1,9 @@
 import asyncio
-import logging
 import random
 import uuid
 from datetime import UTC, datetime
 
+import structlog
 from pydantic import BaseModel
 
 from payment_service.config import settings
@@ -23,8 +23,9 @@ from payment_service.infrastructure.repositories.payment import (
 from payment_service.infrastructure.repositories.webhook_delivery import (
     WebhookDeliveryRepository,
 )
+from payment_service.metrics import payments_processed_total
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class PaymentMessage(BaseModel):
@@ -36,19 +37,31 @@ class PaymentMessage(BaseModel):
 
 @broker.subscriber(payments_new_queue, exchange=payments_exchange)
 async def handle_payment(msg: PaymentMessage) -> None:
+    log = logger.bind(payment_id=msg.payment_id)
+
+    # First session: read payment — release connection before gateway call
     async with get_session() as session:
         payment_repo = PaymentRepository(session)
         payment = await payment_repo.get_by_id(uuid.UUID(msg.payment_id))
 
-        if payment is None or payment.status != PaymentStatus.PENDING:
-            logger.info('Skipping payment %s: not found or already processed', msg.payment_id)
-            return
+    if payment is None or payment.status != PaymentStatus.PENDING:
+        log.info(
+            'skipping_payment',
+            reason='not_found_or_already_processed',
+            status=payment.status if payment else None,
+        )
+        return
 
-        # Эмуляция внешнего платёжного шлюза
-        await asyncio.sleep(random.uniform(2, 5))
-        success = random.random() < settings.payment_gateway_success_rate
+    log.info('processing_payment', amount=str(payment.amount), currency=payment.currency)
 
-        new_status = PaymentStatus.SUCCEEDED if success else PaymentStatus.FAILED
+    # Эмуляция внешнего платёжного шлюза (вне сессии БД, чтобы не держать соединение)
+    await asyncio.sleep(random.uniform(2, 5))
+    success = random.random() < settings.payment_gateway_success_rate
+
+    new_status = PaymentStatus.SUCCEEDED if success else PaymentStatus.FAILED
+
+    # Second session: persist the result atomically
+    async with get_session() as session:
         await payment_repo.update_status(payment.id, new_status, processed_at=datetime.now(UTC))
         await WebhookDeliveryRepository(session).create(
             WebhookDelivery(
@@ -62,15 +75,15 @@ async def handle_payment(msg: PaymentMessage) -> None:
                 success=False,
             ),
         )
-        await session.commit()
 
-    logger.info('Payment %s → %s', msg.payment_id, new_status)
+    log.info('payment_processed', new_status=new_status)
+    payments_processed_total.labels(status=new_status).inc()
 
 
 @broker.subscriber(payments_dlq, exchange=payments_dlx)
 async def handle_dlq(msg: PaymentMessage) -> None:
     logger.error(
-        'Payment permanently failed (DLQ): payment_id=%s webhook_url=%s',
-        msg.payment_id,
-        msg.webhook_url,
+        'payment_dlq',
+        payment_id=msg.payment_id,
+        webhook_url=msg.webhook_url,
     )

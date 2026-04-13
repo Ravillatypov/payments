@@ -1,15 +1,21 @@
 """CLI entry point: python -m payment_service <api|consumer|outbox|webhook-sender>."""
 
 import asyncio
-import logging
 import sys
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s %(levelname)-8s %(name)s %(message)s',
-)
-
 _COMMANDS = ('api', 'consumer', 'outbox', 'webhook-sender')
+
+
+def _setup_observability() -> None:
+    from payment_service.config import settings
+    from payment_service.logging_config import configure_logging
+    from payment_service.sentry_config import init_sentry
+
+    configure_logging(
+        log_level=settings.log_level,
+        json_format=settings.log_format == 'json',
+    )
+    init_sentry(settings.sentry_dsn)
 
 
 def _usage() -> None:
@@ -54,6 +60,8 @@ async def _run_outbox() -> None:
 
 
 def main() -> None:
+    _setup_observability()
+
     command = sys.argv[1] if len(sys.argv) > 1 else ''
     match command:
         case 'api':
